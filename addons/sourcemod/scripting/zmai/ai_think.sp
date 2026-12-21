@@ -6,6 +6,7 @@ public Action T_BotThink( Handle hTimer )
 
     if ( !g_bEnabled )
     {
+        g_hThinkTimer = null;
         return Plugin_Stop;
     }
 

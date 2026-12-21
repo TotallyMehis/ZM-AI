@@ -1,3 +1,8 @@
+public void E_RoundRestartPre( Event event, const char[] szEvent, bool bDontBroadcast )
+{
+    if ( CheckMaxPlayers() ) DisableAndRemoveAI();
+}
+
 public void E_RoundRestart( Event event, const char[] szEvent, bool bDontBroadcast )
 {
     g_bRoundEnded = false;

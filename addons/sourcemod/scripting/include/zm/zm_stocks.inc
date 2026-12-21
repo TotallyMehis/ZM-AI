@@ -10,6 +10,8 @@
 // For Reborn support.
 #define ZMR
 
+// To allow exclude loading on certain servers on forked installations. Separate entries with ;
+//#define SM_EXCLUDE "addons/sourcemod/"
 
 enum
 {

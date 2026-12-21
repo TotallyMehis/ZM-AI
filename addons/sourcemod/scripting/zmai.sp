@@ -30,7 +30,7 @@
 
 #define DEF_AINAME                  "ZM AI"
 
-#define PLUGIN_VERSION              "0.97"
+#define PLUGIN_VERSION              "0.98"
 
 
 
@@ -250,11 +250,14 @@ ArrayList g_hTrapTypes;
 ArrayList g_hSpawns;
 ArrayList g_hTraps;
 
+Handle g_hThinkTimer;
+
 int g_iNumSpawns;
 int g_iNumTraps;
 int g_nPopCount;
 int g_nResources;
 int g_nHumans;
+int g_nRealPlayers;
 
 float g_flCurTime; // Engine time cached.
 
@@ -304,15 +307,20 @@ ConVar g_ConVar_Cost_Immolator;
 // OUR CONVARS
 ConVar g_ConVar_InactDifChange;
 ConVar g_ConVar_BotName;
+ConVar g_ConVar_UseAnyBot;
 ConVar g_ConVar_RoundRestart;
 ConVar g_ConVar_AggressionModifier;
+ConVar g_ConVar_DisplayStatusTime;
+ConVar g_ConVar_MaxPlayersDisable;
 
 
 
 bool g_bRoundEnded;
 
 bool g_bEnabled;
+bool g_bBackupEnabled;
 
+bool g_bLateLoad;
 
 int g_Offset_iAmmo;
 
@@ -337,6 +345,8 @@ public Plugin myinfo =
 
 public APLRes AskPluginLoad2( Handle hPlugin, bool late, char[] szError, int error_len )
 {
+    g_bLateLoad = late;
+    
     char szFolder[32];
     GetGameFolderName( szFolder, sizeof( szFolder ) );
     
@@ -352,6 +362,32 @@ public APLRes AskPluginLoad2( Handle hPlugin, bool late, char[] szError, int err
         
         return APLRes_Failure;
     }
+    
+#if defined SM_EXCLUDE //To allow excluding loading on certain servers on forked installations.
+    char szSM_BasePath[PLATFORM_MAX_PATH];
+    BuildPath( Path_SM, szSM_BasePath, sizeof( szSM_BasePath ), "" );
+    
+    if ( szSM_BasePath[0] == '\0' )
+    {
+        return APLRes_Success;
+    }
+    
+    char szSM_ExcludePaths[16][PLATFORM_MAX_PATH];
+    ExplodeString( SM_EXCLUDE, ";", szSM_ExcludePaths, sizeof( szSM_ExcludePaths ), sizeof( szSM_ExcludePaths[] ) )
+    
+    for ( int i = 0; i < sizeof( szSM_ExcludePaths[] ); i++ )
+    {
+        if ( szSM_ExcludePaths[i][0] == '\0' )
+        {
+            break;
+        }
+        
+        if ( strcmp( szSM_BasePath, szSM_ExcludePaths[i] ) == 0 )
+        {
+            return APLRes_SilentFailure;
+        }
+    }
+#endif
     
     return APLRes_Success;
 }
@@ -448,10 +484,16 @@ public void OnPluginStart()
     
     g_ConVar_BotName = CreateConVar( "zmai_botname", DEF_AINAME, "Name of the AI.", FCVAR_NOTIFY );
     g_ConVar_RoundRestart = CreateConVar( "zmai_overrideroundrestart", "1", "Do we switch if a real player attemps to restart the round as ZM.", FCVAR_NOTIFY, true, 0.0, true, 1.0 );
-    g_ConVar_BotName.AddChangeHook( E_ConVarChange_BotName );
+    g_ConVar_BotName.AddChangeHook( E_ConVarChange );
 
     g_ConVar_AggressionModifier = CreateConVar( "zmai_aggressionmodifier", "1", "How aggressive the AI will be.", FCVAR_NOTIFY, true, 0.0 );
+    g_ConVar_DisplayStatusTime = CreateConVar( "zmai_displaystatustime", "90", "Print ZM AI status to chat every x seconds. 0 to disable.", FCVAR_NOTIFY, true, 0.0 );
+    g_ConVar_MaxPlayersDisable = CreateConVar( "zmai_maxplayersdisable", "0", "At this many players or above, the ZM AI is removed. 0 to disable.", FCVAR_NOTIFY, true, 0.0 , true, float( MAXPLAYERS ) );
+    g_ConVar_MaxPlayersDisable.AddChangeHook( E_ConVarChange );
     
+#if defined ZMR
+    g_ConVar_UseAnyBot = CreateConVar( "zmai_useanybot", "1", "Do we use any bot as the AI (1), or only bots added by this plugin (0).", FCVAR_NOTIFY, true, 0.0, true, 1.0 );
+#endif
     
     AutoExecConfig( true, "zmai" );
     
@@ -471,15 +513,13 @@ public void OnPluginStart()
     AddCommandListener( Lstnr_RoundRestart, "roundrestart" );
     
     
-    // TIMERS
-    CreateTimer( 90.0, T_DisplayStatus, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE );
-    
     
     // EVENTS
     HookEvent( "player_spawn", E_PlayerSpawn );
     HookEvent( "player_hurt", E_PlayerHurt );
     
 #if defined ZMR
+    HookEvent( "round_restart_pre", E_RoundRestartPre );
     HookEvent( "round_restart_post", E_RoundRestart, EventHookMode_PostNoCopy );
     HookEvent( "round_end_post", E_RoundVictory );
 #else
@@ -500,11 +540,20 @@ public void OnPluginStart()
     
     g_iNumSpawns = 0;
     g_iNumTraps = 0;
+    
+    if ( g_bLateLoad )
+    {
+        for ( int i = 1; i <= MaxClients; i++ )
+        {
+            if ( IsClientInGame( i ) && !IsFakeClient( i ) )
+                g_nRealPlayers++;
+        }
+    }
 }
 
 public Action T_DisplayStatus( Handle hTimer )
 {
-    if ( !g_bEnabled )
+    if ( !g_bBackupEnabled && !CheckMaxPlayers() )
     {
         PrintToChatAll( PREFIX..."ZM AI is disabled for this map." );
     }
@@ -513,13 +562,15 @@ public Action T_DisplayStatus( Handle hTimer )
         PrintToChatAll( PREFIX..."The AI is not working properly? You can replace it by typing !ai in chat." );
     }
     
-    
     return Plugin_Continue;
 }
 
 public Action T_CreateBot( Handle hTimer )
 {
-    FindBot();
+    if ( g_bEnabled && g_hThinkTimer == null )
+    {
+        g_hThinkTimer = CreateTimer( THINK_FREQ, T_BotThink, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE );
+    }
 }
 
 public void OnMapStart()
@@ -553,30 +604,110 @@ public void OnMapStart()
     
     
     ReadFiles();
-    
+    g_bBackupEnabled = g_bEnabled;
     
     g_flZombieDeleteDistSq = g_flBaseZombieDeleteDistSq;
     g_flZombieSpawnDistSq = g_flBaseZombieSpawnDistSq;
     
-    
     if ( g_bEnabled )
     {
         CreateTimer( 1.0, T_CreateBot, TIMER_FLAG_NO_MAPCHANGE );
+    }
+}
+
+public void OnMapEnd()
+{
+    delete g_hThinkTimer;
+}
+
+public void OnConfigsExecuted()
+{
+    if ( g_ConVar_DisplayStatusTime.FloatValue )
+    {
+        CreateTimer( g_ConVar_DisplayStatusTime.FloatValue, T_DisplayStatus, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE );
+    }
+    
+    if ( g_bLateLoad ) 
+    {
+        g_bLateLoad = false;
+    
+        if ( g_bEnabled && CheckMaxPlayers() )
+        {
+            if (IsValidAI() && GetClientTeam( g_iBot ) != TEAM_ZM ) 
+            {
+                DisableAndRemoveAI();
+            }
+            else if ( !IsValidAI() ) 
+            {
+                g_bEnabled = false;
+                g_iBot = 0;
+            }
+        }
+    }
+}
+
+public void OnClientConnected( int client )
+{
+    if ( !IsFakeClient( client ) )
+    {
+        g_nRealPlayers++
         
-        CreateTimer( THINK_FREQ, T_BotThink, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE );
+        if ( g_bEnabled && CheckMaxPlayers() )
+        {
+            if (IsValidAI() && GetClientTeam( g_iBot ) != TEAM_ZM ) 
+            {
+                DisableAndRemoveAI();
+            }
+            else if ( !IsValidAI() ) 
+            {
+                g_bEnabled = false;
+                g_iBot = 0;
+            }
+        }
     }
 }
 
 public void OnClientPutInServer( int client )
 {
-    if ( !g_iBot && IsFakeClient( client ) )
+    if ( IsFakeClient( client ) )
     {
-        g_iBot = client;
-        
-        SetBotName();
-        
-        // Netprops need to be set after put in server.
-        RequestFrame( Event_BotPutInServer_Post, GetClientUserId( client ) );
+        if ( !g_iBot )
+        {
+            int found = false;
+            
+        #if defined ZMR
+            if ( !g_ConVar_UseAnyBot.BoolValue )
+            {
+                char szCvarName[MAX_NAME_LENGTH];
+                char szBotName[MAX_NAME_LENGTH];
+                g_ConVar_BotName.GetString( szCvarName, sizeof( szCvarName ) );
+                if ( szCvarName[0] == '\0' ) FormatEx( szCvarName, sizeof( szCvarName) , "%s", DEF_AINAME );
+                GetClientName( client, szBotName, sizeof( szBotName ) );
+                
+                if ( strcmp( szCvarName, szBotName ) == 0 )
+                {
+                    found = true;
+                }
+            }
+            else
+            {
+                found = true;
+            }
+        #else
+            found = true;
+        #endif
+            
+            if (found)
+            {
+                g_iBot = client;
+            #if !defined ZMR
+                SetBotName();
+            #endif
+                
+                // Netprops need to be set after put in server.
+                RequestFrame( Event_BotPutInServer_Post, GetClientUserId( client ) );
+            }
+        }
     }
 }
 
@@ -620,6 +751,18 @@ public void OnClientDisconnect( int client )
             &&  GetClientTeam( g_iBot ) != TEAM_ZM )
     {
         SwitchBotToZM( client );
+    }
+    
+    if ( !IsFakeClient( client ) )
+    {
+        g_nRealPlayers--;
+        
+        if ( g_bBackupEnabled ) g_bEnabled = !CheckMaxPlayers();
+        
+        if ( g_bEnabled && g_hThinkTimer == null )
+        {
+            g_hThinkTimer = CreateTimer( THINK_FREQ, T_BotThink, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE );
+        }
     }
 }
 
@@ -1034,7 +1177,16 @@ stock int GetFakePlayer( int startindex = 1, int ignore = -1 )
 
 stock void FindBot()
 {
-    int bot = GetFakePlayer();
+    int bot = -1;
+    
+    #if defined ZMR
+    if ( g_ConVar_UseAnyBot.BoolValue )
+    {
+        bot = GetFakePlayer();
+    }
+    #else
+    bot = GetFakePlayer();
+    #endif
     
     if ( bot != -1 )
     {
@@ -2120,7 +2272,7 @@ stock void AddBot()
     int flags;
     
 #if defined ZMR
-    char command[] = "bot";
+    char command[] = "zm_bot";
 #else
     char command[] = "bot_add";
 #endif
@@ -2134,7 +2286,13 @@ stock void AddBot()
     if ( flags & FCVAR_CHEAT ) SetCommandFlags( command, flags & ~FCVAR_CHEAT );
     
     
-    ServerCommand( command );
+    char szCvarName[MAX_NAME_LENGTH];
+#if defined ZMR
+    g_ConVar_BotName.GetString( szCvarName, sizeof( szCvarName ) );
+    if ( szCvarName[0] == '\0' ) FormatEx( szCvarName, sizeof( szCvarName) , "%s", DEF_AINAME );
+#endif
+    
+    ServerCommand( "%s \"%s\"", command, szCvarName );
 }
 
 stock void SelectZombie( int client, int index, bool bSticky = false )
@@ -2514,4 +2672,37 @@ stock float GetAggressionMultiplier()
         val = 0.01;
 
     return val;
+}
+
+stock bool CheckMaxPlayers()
+{
+    if ( !g_ConVar_MaxPlayersDisable.IntValue ) return false;
+    
+    if( g_nRealPlayers < g_ConVar_MaxPlayersDisable.IntValue ) return false;
+    
+    return true;
+}
+
+stock void DisableAndRemoveAI()
+{
+    if ( !g_bEnabled ) return;
+    
+    g_bEnabled = false;
+    
+    if ( IsValidAI() && IsFakeClient( g_iBot ) )
+    {
+    #if defined ZMR
+        SetClientInfo( g_iBot, "zm_cl_participation", "2" );
+    #else
+        SetEntProp( g_iBot, Prop_Send, "m_zmParticipation", 2 );
+    #endif
+    
+        KickClient( g_iBot );
+    }
+    else
+    {
+        g_iBot = 0;
+    }
+    
+    PrintToChatAll( PREFIX..."ZM AI disabled due to playercount" );
 }
