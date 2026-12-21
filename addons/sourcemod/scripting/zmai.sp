@@ -2685,5 +2685,5 @@ stock void DisableAndRemoveAI()
         g_iBot = 0;
     }
     
-    PrintToChatAll( PREFIX..."ZM AI disabled due to playercount" );
+    PrintToChatAll( PREFIX..."ZM AI disabled due to player count" );
 }
