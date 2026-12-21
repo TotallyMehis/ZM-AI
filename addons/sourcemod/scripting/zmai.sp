@@ -363,32 +363,6 @@ public APLRes AskPluginLoad2( Handle hPlugin, bool late, char[] szError, int err
         return APLRes_Failure;
     }
     
-#if defined SM_EXCLUDE //To allow excluding loading on certain servers on forked installations.
-    char szSM_BasePath[PLATFORM_MAX_PATH];
-    BuildPath( Path_SM, szSM_BasePath, sizeof( szSM_BasePath ), "" );
-    
-    if ( szSM_BasePath[0] == '\0' )
-    {
-        return APLRes_Success;
-    }
-    
-    char szSM_ExcludePaths[16][PLATFORM_MAX_PATH];
-    ExplodeString( SM_EXCLUDE, ";", szSM_ExcludePaths, sizeof( szSM_ExcludePaths ), sizeof( szSM_ExcludePaths[] ) )
-    
-    for ( int i = 0; i < sizeof( szSM_ExcludePaths[] ); i++ )
-    {
-        if ( szSM_ExcludePaths[i][0] == '\0' )
-        {
-            break;
-        }
-        
-        if ( strcmp( szSM_BasePath, szSM_ExcludePaths[i] ) == 0 )
-        {
-            return APLRes_SilentFailure;
-        }
-    }
-#endif
-    
     return APLRes_Success;
 }
 
@@ -551,6 +525,12 @@ public void OnPluginStart()
     }
 }
 
+public void OnPluginEnd()
+{
+    if ( IsValidAI() && IsFakeClient( g_iBot ) )
+        KickClient( g_iBot );
+}
+
 public Action T_DisplayStatus( Handle hTimer )
 {
     if ( !g_bBackupEnabled && !CheckMaxPlayers() )
@@ -608,11 +588,6 @@ public void OnMapStart()
     
     g_flZombieDeleteDistSq = g_flBaseZombieDeleteDistSq;
     g_flZombieSpawnDistSq = g_flBaseZombieSpawnDistSq;
-    
-    if ( g_bEnabled )
-    {
-        CreateTimer( 1.0, T_CreateBot, TIMER_FLAG_NO_MAPCHANGE );
-    }
 }
 
 public void OnMapEnd()
@@ -622,6 +597,11 @@ public void OnMapEnd()
 
 public void OnConfigsExecuted()
 {
+    if ( g_bEnabled )
+    {
+        CreateTimer( 1.0, T_CreateBot, TIMER_FLAG_NO_MAPCHANGE );
+    }
+    
     if ( g_ConVar_DisplayStatusTime.FloatValue )
     {
         CreateTimer( g_ConVar_DisplayStatusTime.FloatValue, T_DisplayStatus, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE );
@@ -700,9 +680,8 @@ public void OnClientPutInServer( int client )
             if (found)
             {
                 g_iBot = client;
-            #if !defined ZMR
+                
                 SetBotName();
-            #endif
                 
                 // Netprops need to be set after put in server.
                 RequestFrame( Event_BotPutInServer_Post, GetClientUserId( client ) );
@@ -1191,6 +1170,8 @@ stock void FindBot()
     if ( bot != -1 )
     {
         g_iBot = bot;
+        
+        SetBotName();
         
         CheckBotProps( bot );
     }
