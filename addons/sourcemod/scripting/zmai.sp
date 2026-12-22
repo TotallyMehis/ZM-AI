@@ -179,23 +179,23 @@ enum
 
 
 #define DEF_BASE_SPAWN_DIST         1024.0
-#define DEF_BASE_SPAWN_DIST_SQ      DEF_BASE_SPAWN_DIST * DEF_BASE_SPAWN_DIST
+#define DEF_BASE_SPAWN_DIST_SQ      ( DEF_BASE_SPAWN_DIST * DEF_BASE_SPAWN_DIST )
 
 #define DEF_BASE_DELETE_DIST        2200.0
-#define DEF_BASE_DELETE_DIST_SQ     DEF_BASE_DELETE_DIST * DEF_BASE_DELETE_DIST
+#define DEF_BASE_DELETE_DIST_SQ     ( DEF_BASE_DELETE_DIST * DEF_BASE_DELETE_DIST )
 
 
 // If further than this from the closest player and is also idle, we will move the zombie.
 #define MIN_ZOMBIEMOVE_DIST         256.0
-#define MIN_ZOMBIEMOVE_DIST_SQ      MIN_ZOMBIEMOVE_DIST * MIN_ZOMBIEMOVE_DIST
+#define MIN_ZOMBIEMOVE_DIST_SQ      ( MIN_ZOMBIEMOVE_DIST * MIN_ZOMBIEMOVE_DIST )
 
 // Max distance modifier.
 #define SPAWN_DIST_MODF             512.0
-#define SPAWN_DIST_MODF_SQ          SPAWN_DIST_MODF * SPAWN_DIST_MODF
+#define SPAWN_DIST_MODF_SQ          ( SPAWN_DIST_MODF * SPAWN_DIST_MODF )
 
 // Minimum distance the trap has to be to the ground in order to be a triggerable.
 #define TRAP_MIN_TRIGGER_DIST       256.0
-//#define TRAP_MIN_TRIGGER_DIST_SQ    TRAP_MIN_TRIGGER_DIST * TRAP_MIN_TRIGGER_DIST
+//#define TRAP_MIN_TRIGGER_DIST_SQ    ( TRAP_MIN_TRIGGER_DIST * TRAP_MIN_TRIGGER_DIST )
 
 
 #define DIFFICULTY_HARD             3
