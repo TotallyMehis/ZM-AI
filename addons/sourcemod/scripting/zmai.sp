@@ -2270,7 +2270,7 @@ stock void AddBot()
     char szCvarName[MAX_NAME_LENGTH];
 #if defined ZMR
     g_ConVar_BotName.GetString( szCvarName, sizeof( szCvarName ) );
-    if ( szCvarName[0] == '\0' ) FormatEx( szCvarName, sizeof( szCvarName) , "%s", DEF_AINAME );
+    if ( szCvarName[0] == '\0' ) StrCopy( szCvarName, sizeof( szCvarName ), DEF_AINAME );
 #endif
     
     ServerCommand( "%s \"%s\"", command, szCvarName );
