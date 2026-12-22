@@ -655,16 +655,16 @@ public void OnClientPutInServer( int client )
         {
             int found = false;
             
-        #if defined ZMR
+#if defined ZMR
             if ( !g_ConVar_UseAnyBot.BoolValue )
             {
                 char szCvarName[MAX_NAME_LENGTH];
                 char szBotName[MAX_NAME_LENGTH];
                 g_ConVar_BotName.GetString( szCvarName, sizeof( szCvarName ) );
-                if ( szCvarName[0] == '\0' ) StrCopy( szCvarName, sizeof( szCvarName ) , DEF_AINAME );
+                if ( szCvarName[0] == '\0' ) FormatEx( szCvarName, sizeof( szCvarName) , "%s", DEF_AINAME );
                 GetClientName( client, szBotName, sizeof( szBotName ) );
                 
-                if ( StrEqual( szCvarName, szBotName ) )
+                if ( strcmp( szCvarName, szBotName ) == 0 )
                 {
                     found = true;
                 }
@@ -673,9 +673,9 @@ public void OnClientPutInServer( int client )
             {
                 found = true;
             }
-        #else
+#else
             found = true;
-        #endif
+#endif
             
             if (found)
             {
