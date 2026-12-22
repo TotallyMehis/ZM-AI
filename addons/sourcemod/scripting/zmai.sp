@@ -613,7 +613,7 @@ public void OnConfigsExecuted()
     
         if ( g_bEnabled && CheckMaxPlayers() )
         {
-            if (IsValidAI() && GetClientTeam( g_iBot ) != TEAM_ZM ) 
+            if ( IsValidAI() && GetClientTeam( g_iBot ) != TEAM_ZM ) 
             {
                 DisableAndRemoveAI();
             }
