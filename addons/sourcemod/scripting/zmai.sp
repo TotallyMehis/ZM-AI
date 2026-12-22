@@ -1158,14 +1158,14 @@ stock void FindBot()
 {
     int bot = -1;
     
-    #if defined ZMR
+#if defined ZMR
     if ( g_ConVar_UseAnyBot.BoolValue )
     {
         bot = GetFakePlayer();
     }
-    #else
+#else
     bot = GetFakePlayer();
-    #endif
+#endif
     
     if ( bot != -1 )
     {
