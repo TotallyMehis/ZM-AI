@@ -38,7 +38,11 @@ public Action T_BotThink( Handle hTimer )
     
     // We're fine, now cache some useful stuff.
     g_flCurTime = GetEngineTime();
+#if defined ZMR
+    g_nPopCount = Zm_GetPopCount();
+#else
     g_nPopCount = Zm_GetClientPopCount( g_iBot );
+#endif
     g_nResources = Zm_GetClientResources( g_iBot );
     g_nHumans = GetHumanCount();
     

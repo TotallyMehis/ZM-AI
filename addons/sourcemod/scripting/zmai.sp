@@ -60,16 +60,12 @@ enum
     ROOMSIZE_HUGE
 };
 
-enum
+enum struct SpawnStruct
 {
-    SPAWN_ENTREF = 0,
-    
-    SPAWN_ROOMSIZE,
-    
-    SPAWN_POS[3],
-    
-    SPAWN_SIZE
-};
+    int iEntRef;
+    int iRoomSize;
+    float vecPos[3];
+}
 
 
 #define TRAPFLAG_CANUSETRIGGER      ( 1 << 0 )
@@ -97,82 +93,73 @@ enum
 
 #define DEF_WAIT                    0.0
 
-enum
-{
-    TRAP_ENTREF = 0,
+enum struct TrapStruct {
+    int iEntRef;
     
-    TRAP_FLAGS,
+    int flags;
     
-    TRAP_AOESIZE_SQ,
-    TRAP_VISSIZE_SQ,
+    float flAoeSizeSquared;
+    float flVisSizeSquared;
     
-    TRAP_DELAY,
-    TRAP_DELAY_MIN,
-    TRAP_DELAY_MAX,
-    TRAP_DELAY_MULTPERHUMAN,
+    float flDelay;
+    float flDelayMin;
+    float flDelayMax;
+    float flDelayMultiplierPerHuman;
     
-    TRAP_NEXTUSE,
+    float flNextUse;
     
-    TRAP_GROUPID,
+    int iGroupId;
     
-    TRAP_CHECKPOS[3],
+    float vecCheckPos[3];
     
-    TRAP_TRACE_DIR[3],
-    TRAP_TRACE_LEN,
-    TRAP_TRACE_W_H,
+    float vecTraceDir[3];
+    float flTraceLength;
+    float flTraceWidthHeight;
     
-    TRAP_CHANCE,
-    TRAP_CHANCE_MULTPERHUMAN,
+    float flChance;
+    float flChanceMultiplierPerHuman;
     
-    TRAP_MIN_RES,
-    TRAP_MAX_RES,
-    
-    TRAP_SIZE
-};
+    int nMinRes;
+    int nMaxRes;
+}
 
 #define MAX_TRAP_DESC           128
-#define MAX_TRAP_DESC_CELL      MAX_TRAP_DESC / 4
 
 #define MAX_TARGETNAME          64
-#define MAX_TARGETNAME_CELL     MAX_TARGETNAME / 4
 
-enum
-{
-    TRAPTYPE_FIND_TARGETNAME[MAX_TARGETNAME_CELL] = 0,
+enum struct TrapTypeStruct {
+    char szTargetName[MAX_TARGETNAME];
     
-    TRAPTYPE_FIND_REGEXHANDLE,
+    Regex hRegex;
     
+    int flags;
     
-    TRAPTYPE_FLAGS,
-    
-    TRAPTYPE_AOESIZE_SQ,
-    TRAPTYPE_VISSIZE_SQ,
+    float flAoeSizeSquared;
+    float flVisSizeSquared;
     
     
-    TRAPTYPE_WAIT_FROMSTART,
+    float flWaitFromStart;
     
-    TRAPTYPE_DELAY,
-    TRAPTYPE_DELAY_MIN,
-    TRAPTYPE_DELAY_MAX,
-    TRAPTYPE_DELAY_MULTPERHUMAN,
+    float flDelay;
+    float flDelayMin;
+    float flDelayMax;
+    float flDelayMultiplierPerHuman;
     
-    TRAPTYPE_GROUPID,
+    int iGroupId;
     
-    TRAPTYPE_TRACE_DIR[3],
-    TRAPTYPE_TRACE_LEN,
-    TRAPTYPE_TRACE_W_H,
+    float vecTraceDir[3];
+    float flTraceLength;
+    float flTraceWidthHeight;
     
-    TRAPTYPE_TRACE_CHECKPOSOFFSET,
-    TRAPTYPE_CHECKPOSOFFSET[3],
+    float flTraceCheckPosOffset;
+    float vecCheckPosOffset[3];
     
-    TRAPTYPE_CHANCE,
-    TRAPTYPE_CHANCE_MULTPERHUMAN,
+    float flChance;
+    float flChanceMultiplierPerHuman;
     
-    TRAPTYPE_MIN_RES,
-    TRAPTYPE_MAX_RES,
-    
-    TRAPTYPE_SIZE
-};
+    int nMinRes;
+    int nMaxRes;
+}
 
 
 #define CONFIG_GENERALTRAPS         "zmai_generaltraps.cfg"
@@ -508,9 +495,9 @@ public void OnPluginStart()
     
     
     
-    g_hSpawns = new ArrayList( SPAWN_SIZE );
-    g_hTraps = new ArrayList( TRAP_SIZE );
-    g_hTrapTypes = new ArrayList( TRAPTYPE_SIZE );
+    g_hSpawns = new ArrayList( sizeof( SpawnStruct ) );
+    g_hTraps = new ArrayList( sizeof( TrapStruct ) );
+    g_hTrapTypes = new ArrayList( sizeof( TrapTypeStruct ) );
     
     g_iNumSpawns = 0;
     g_iNumTraps = 0;
@@ -551,6 +538,8 @@ public Action T_CreateBot( Handle hTimer )
     {
         g_hThinkTimer = CreateTimer( THINK_FREQ, T_BotThink, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE );
     }
+
+    return Plugin_Continue;
 }
 
 public void OnMapStart()
@@ -661,7 +650,7 @@ public void OnClientPutInServer( int client )
                 char szCvarName[MAX_NAME_LENGTH];
                 char szBotName[MAX_NAME_LENGTH];
                 g_ConVar_BotName.GetString( szCvarName, sizeof( szCvarName ) );
-                if ( szCvarName[0] == '\0' ) StrCopy( szCvarName, sizeof( szCvarName ) , DEF_AINAME );
+                if ( szCvarName[0] == '\0' ) strcopy( szCvarName, sizeof( szCvarName ) , DEF_AINAME );
                 GetClientName( client, szBotName, sizeof( szBotName ) );
                 
                 if ( StrEqual( szCvarName, szBotName ) )
@@ -800,7 +789,7 @@ stock void CheckBotProps( int bot )
     SetBotPhysicsFlags( bot );
 }
 
-stock bool FindTrapType( int ent, any target[TRAP_SIZE] )
+stock bool FindTrapType( int ent, TrapStruct target )
 {
     int len = g_hTrapTypes.Length;
     if ( !len ) return false;
@@ -813,7 +802,7 @@ stock bool FindTrapType( int ent, any target[TRAP_SIZE] )
     GetEntityName( ent, targetname, sizeof( targetname ) );
     
     
-    decl data[TRAPTYPE_SIZE];
+    TrapTypeStruct data;
     decl String:findtargetname[MAX_TARGETNAME];
     decl Float:pos[3];
     
@@ -828,9 +817,9 @@ stock bool FindTrapType( int ent, any target[TRAP_SIZE] )
         
         
         
-        strcopy( findtargetname, sizeof( findtargetname ), view_as<char>( data[TRAPTYPE_FIND_TARGETNAME] ) );
+        strcopy( findtargetname, sizeof( findtargetname ), data.szTargetName );
         
-        reg = view_as<Regex>( data[TRAPTYPE_FIND_REGEXHANDLE] );
+        reg = data.hRegex;
         
         
         if ( findtargetname[0] != 0 && targetname[0] != 0 )
@@ -856,34 +845,34 @@ stock bool FindTrapType( int ent, any target[TRAP_SIZE] )
         
         if ( match )
         {
-            target[TRAP_AOESIZE_SQ] = view_as<float>( data[TRAPTYPE_AOESIZE_SQ] );
+            target.flAoeSizeSquared = data.flAoeSizeSquared;
             
-            target[TRAP_VISSIZE_SQ] = view_as<float>( data[TRAPTYPE_VISSIZE_SQ] );
+            target.flVisSizeSquared = data.flVisSizeSquared;
             
-            target[TRAP_FLAGS] = data[TRAPTYPE_FLAGS];
+            target.flags = data.flags;
             
-            target[TRAP_GROUPID] = data[TRAPTYPE_GROUPID];
-            
-            
-            target[TRAP_NEXTUSE] = view_as<int>( GetEngineTime() + view_as<float>( data[TRAPTYPE_WAIT_FROMSTART] ) );
-            
-            target[TRAP_DELAY] = data[TRAPTYPE_DELAY];
-            target[TRAP_DELAY_MIN] = data[TRAPTYPE_DELAY_MIN];
-            target[TRAP_DELAY_MAX] = data[TRAPTYPE_DELAY_MAX];
-            target[TRAP_DELAY_MULTPERHUMAN] = data[TRAPTYPE_DELAY_MULTPERHUMAN];
-            
-            target[TRAP_TRACE_W_H] = data[TRAPTYPE_TRACE_W_H];
-            target[TRAP_TRACE_LEN] = data[TRAPTYPE_TRACE_LEN];
-            CopyArray( data[TRAPTYPE_TRACE_DIR], target[TRAP_TRACE_DIR], 3 );
-            
-            target[TRAP_CHANCE] = data[TRAPTYPE_CHANCE];
-            target[TRAP_CHANCE_MULTPERHUMAN] = data[TRAPTYPE_CHANCE_MULTPERHUMAN];
-            
-            target[TRAP_MIN_RES] = data[TRAPTYPE_MIN_RES];
-            target[TRAP_MAX_RES] = data[TRAPTYPE_MAX_RES];
+            target.iGroupId = data.iGroupId;
             
             
-            float dist = view_as<float>( data[TRAPTYPE_TRACE_CHECKPOSOFFSET] );
+            target.flNextUse = GetEngineTime() + data.flWaitFromStart;
+            
+            target.flDelay = data.flDelay;
+            target.flDelayMin = data.flDelayMin;
+            target.flDelayMax = data.flDelayMax;
+            target.flDelayMultiplierPerHuman = data.flDelayMultiplierPerHuman;
+            
+            target.flTraceWidthHeight = data.flTraceWidthHeight;
+            target.flTraceLength = data.flTraceLength;
+            CopyArray( data.vecTraceDir, target.vecTraceDir, 3 );
+            
+            target.flChance = data.flChance;
+            target.flChanceMultiplierPerHuman = data.flChanceMultiplierPerHuman;
+            
+            target.nMinRes = data.nMinRes;
+            target.nMaxRes = data.nMaxRes;
+            
+            
+            float dist = view_as<float>( data.flTraceCheckPosOffset );
             float vec[3];
             
             
@@ -891,7 +880,7 @@ stock bool FindTrapType( int ent, any target[TRAP_SIZE] )
             
             for ( int j = 0; j < 3; j++ )
             {
-                pos[j] += view_as<float>( data[TRAPTYPE_CHECKPOSOFFSET + j] );
+                pos[j] += data.vecCheckPosOffset[j];
             }
             
             
@@ -902,7 +891,7 @@ stock bool FindTrapType( int ent, any target[TRAP_SIZE] )
                 
                 for ( int j = 0; j < 3; j++ )
                 {
-                    vec[j] += view_as<float>( data[TRAPTYPE_TRACE_DIR + j] ) * dist;
+                    vec[j] += data.vecTraceDir[j] * dist;
                 }
                 
                 TR_TraceRayFilter( pos, vec, CONTENTS_SOLID, RayType_EndPoint, TraceFilter_WorldOnly );
@@ -911,7 +900,7 @@ stock bool FindTrapType( int ent, any target[TRAP_SIZE] )
             }
             
             
-            CopyArray( pos, target[TRAP_CHECKPOS], 3 );
+            CopyArray( pos, target.vecCheckPos, 3 );
             
 #if defined DEBUG_TRAPTYPE
             PrintToServer( PREFIX..."Found type for (%i|%s) \"%s\" Check pos: [%.0f %.0f %.0f]", ent, targetname, desc, pos[0], pos[1], pos[2] );
@@ -928,12 +917,12 @@ stock bool FindTrapType( int ent, any target[TRAP_SIZE] )
     return false;
 }
 
-stock bool TypeHasActivationMethod( any data[TRAPTYPE_SIZE] )
+stock bool TypeHasActivationMethod( TrapTypeStruct data )
 {
-    if ( data[TRAPTYPE_FLAGS] & TRAPFLAG_TRACE_ACTIVATE ) return true;
+    if ( data.flags & TRAPFLAG_TRACE_ACTIVATE ) return true;
     
-    if ( view_as<float>( data[TRAPTYPE_AOESIZE_SQ] ) > 0.0 ) return true;
-    if ( view_as<float>( data[TRAPTYPE_VISSIZE_SQ] ) > 0.0 ) return true;
+    if ( data.flAoeSizeSquared > 0.0 ) return true;
+    if ( data.flVisSizeSquared > 0.0 ) return true;
     
     return false;
 }
@@ -949,7 +938,7 @@ stock void ClearTrapTypes()
     
     for ( int i = 0; i < len; i++ )
     {
-        reg = view_as<Regex>( g_hTrapTypes.Get( i, TRAPTYPE_FIND_REGEXHANDLE ) );
+        reg = view_as<Regex>( g_hTrapTypes.Get( i, TrapTypeStruct::hRegex ) );
         
         delete reg;
     }
@@ -959,7 +948,7 @@ stock void ClearTrapTypes()
 
 stock void AddSpawns()
 {
-    decl data[SPAWN_SIZE];
+    SpawnStruct data;
     
     float pos[3];
     float temp[3];
@@ -974,10 +963,10 @@ stock void AddSpawns()
     int ent = -1;
     while ( (ent = FindEntityByClassname( ent, "info_zombiespawn" )) != -1 )
     {
-        data[SPAWN_ENTREF] = EntIndexToEntRef( ent );
+        data.iEntRef = EntIndexToEntRef( ent );
         
         GetEntityAbsOrigin( ent, pos );
-        CopyArray( pos, data[SPAWN_POS], 3 );
+        CopyArray( pos, data.vecPos, 3 );
         
         
         
@@ -1054,23 +1043,23 @@ stock void AddSpawns()
         
         if ( nValidSpots >= SPOTS_HUGE )
         {
-            data[SPAWN_ROOMSIZE] = ROOMSIZE_HUGE;
+            data.iRoomSize = ROOMSIZE_HUGE;
         }
         else if ( nValidSpots >= SPOTS_BIG )
         {
-            data[SPAWN_ROOMSIZE] = ROOMSIZE_BIG;
+            data.iRoomSize = ROOMSIZE_BIG;
         }
         else if ( nValidSpots >= SPOTS_MEDIUM )
         {
-            data[SPAWN_ROOMSIZE] = ROOMSIZE_MEDIUM;
+            data.iRoomSize = ROOMSIZE_MEDIUM;
         }
         else
         {
-            data[SPAWN_ROOMSIZE] = ROOMSIZE_SMALL;
+            data.iRoomSize = ROOMSIZE_SMALL;
         }
         
 #if defined DEBUG_SPAWNROOMSIZE
-        PrintToServer( PREFIX..."Found zombie spawn %i with %i valid spots! (room size: %i)", ent, nValidSpots, data[SPAWN_ROOMSIZE] );
+        PrintToServer( PREFIX..."Found zombie spawn %i with %i valid spots! (room size: %i)", ent, nValidSpots, data[iRoomSize] );
 #endif
         
         
@@ -1082,7 +1071,7 @@ stock void AddSpawns()
 
 stock void AddTraps()
 {
-    decl data[TRAP_SIZE];
+    TrapStruct data;
     decl Float:pos[3];
     
     
@@ -1092,35 +1081,35 @@ stock void AddTraps()
     int ent = -1;
     while ( (ent = FindEntityByClassname( ent, "info_manipulate" )) != -1 )
     {
-        data[TRAP_ENTREF] = EntIndexToEntRef( ent );
+        data.iEntRef = EntIndexToEntRef( ent );
         
         
         if ( !FindTrapType( ent, data ) )
         {
-            data[TRAP_CHANCE] = view_as<int>( DEF_CHANCE );
-            data[TRAP_CHANCE_MULTPERHUMAN] = view_as<int>( DEF_CHANCE_MULTPERHUMAN );
+            data.flChance = DEF_CHANCE;
+            data.flChanceMultiplierPerHuman = DEF_CHANCE_MULTPERHUMAN;
             
-            data[TRAP_AOESIZE_SQ] = view_as<int>( DEF_NONE_AOESIZE );
-            data[TRAP_VISSIZE_SQ] = view_as<int>( DEF_NONE_VISSIZE );
+            data.flAoeSizeSquared = DEF_NONE_AOESIZE;
+            data.flVisSizeSquared = DEF_NONE_VISSIZE;
             
             
             GetEntityAbsOrigin( ent, pos );
-            CopyArray( pos, data[TRAP_CHECKPOS], 3 );
+            CopyArray( pos, data.vecCheckPos, 3 );
             
             
-            data[TRAP_NEXTUSE] = 0;
+            data.flNextUse = 0.0;
             
-            data[TRAP_DELAY] = view_as<int>( DEF_DELAY );
-            data[TRAP_DELAY_MIN] = view_as<int>( DEF_DELAY_MIN );
-            data[TRAP_DELAY_MAX] = view_as<int>( DEF_DELAY_MAX );
-            data[TRAP_DELAY_MULTPERHUMAN] = view_as<int>( DEF_DELAY_MULTPERHUMAN );
+            data.flDelay = DEF_DELAY;
+            data.flDelayMin = DEF_DELAY_MIN;
+            data.flDelayMax = DEF_DELAY_MAX;
+            data.flDelayMultiplierPerHuman = DEF_DELAY_MULTPERHUMAN;
             
-            data[TRAP_FLAGS] = 0;
-            data[TRAP_GROUPID] = DEF_GROUPID;
+            data.flags = 0;
+            data.iGroupId = DEF_GROUPID;
             
-            data[TRAP_MIN_RES] = DEF_MIN_RES;
-            data[TRAP_MAX_RES] = DEF_MAX_RES;
-            data[TRAP_TRACE_LEN] = 0;
+            data.nMinRes = DEF_MIN_RES;
+            data.nMaxRes = DEF_MAX_RES;
+            data.flTraceLength = 0.0;
         }
         
         g_hTraps.PushArray( data );
@@ -1186,7 +1175,7 @@ stock bool TypeFitsFlags( int type, int flags )
     return ( type != ZTYPE_INVALID && ( flags == 0 || (flags & (1 << type)) ) );
 }
 
-stock bool SpawnZombies( int ent, const any data[SPAWN_SIZE], float flDistMult )
+stock bool SpawnZombies( int ent, const SpawnStruct data, float flDistMult )
 {
     int flags = Zm_GetEntityZombieFlags( ent );
     
@@ -1260,7 +1249,7 @@ stock bool SpawnZombies( int ent, const any data[SPAWN_SIZE], float flDistMult )
     flAdd *= (1 / GetAggressionMultiplier());
     
     // Multiply by room size.
-    switch ( data[SPAWN_ROOMSIZE] )
+    switch ( data.iRoomSize )
     {
         case ROOMSIZE_SMALL :   flAdd *= 2.0;
         case ROOMSIZE_MEDIUM :  flAdd *= 1.4;
@@ -1276,7 +1265,7 @@ stock bool SpawnZombies( int ent, const any data[SPAWN_SIZE], float flDistMult )
         g_flNextSpawn - g_flCurTime,
         flDistMult,
         g_iDifficulty,
-        data[SPAWN_ROOMSIZE],
+        data[iRoomSize],
         flags );
 #endif
     
@@ -1655,7 +1644,7 @@ stock void CheckZombieSpawns( int ignore = -1 )
 #endif
     // Loop through all spawns and check which one has the most players near it.
     // Will always favor spawns that the player can actually see instead of just distance from spawn.
-    static int data[SPAWN_SIZE];
+    static SpawnStruct data;
     
     
     decl Float:vecEntPos[3];
@@ -1692,7 +1681,7 @@ stock void CheckZombieSpawns( int ignore = -1 )
         
         
         // Activeable died, just flag it as killed and ignore it for the rest of the round.
-        if ( (ent = EntRefToEntIndex( data[SPAWN_ENTREF] )) < 1 )
+        if ( (ent = EntRefToEntIndex( data.iEntRef )) < 1 )
         {
 //#if defined DEBUG_ZOMBIESPAWNS
 //          PrintToServer( PREFIX..."Invalid ent ref with spawn!" );
@@ -1705,7 +1694,7 @@ stock void CheckZombieSpawns( int ignore = -1 )
         if ( !Zm_IsEntityActive( ent ) ) continue;
         
         
-        CopyArray( data[SPAWN_POS], vecEntPos, 3 );
+        CopyArray( data.vecPos, vecEntPos, 3 );
         
         
 #if defined DEBUG_ZOMBIESPAWNING
@@ -1782,7 +1771,7 @@ stock void CheckZombieSpawns( int ignore = -1 )
         }
         else
         {
-            CopyArray( data[SPAWN_POS], vecEntPos, 3 );
+            CopyArray( data.vecPos, vecEntPos, 3 );
             
             GetClientAbsOrigin( best_closest_player, vecPlyPos );
             cur_dist = GetVectorDistance( vecEntPos, vecPlyPos, true );
@@ -1804,21 +1793,21 @@ stock void CheckZombieSpawns( int ignore = -1 )
     }
 }
 
-stock bool CanUseTrap( const any data[TRAP_SIZE] )
+stock bool CanUseTrap( const TrapStruct data )
 {
     decl ent;
-    if ( (ent = EntRefToEntIndex( data[TRAP_ENTREF] )) < 1 ) return false;
+    if ( (ent = EntRefToEntIndex( data.iEntRef )) < 1 ) return false;
     
     if ( !Zm_IsEntityActive( ent ) ) return false;
     
-    if ( view_as<float>( data[TRAP_NEXTUSE] ) > g_flCurTime ) return false;
+    if ( data.flNextUse > g_flCurTime ) return false;
     
-    if ( data[TRAP_FLAGS] & TRAPFLAG_ISWAITINGTRIGGER ) return false;
+    if ( data.flags & TRAPFLAG_ISWAITINGTRIGGER ) return false;
     
     if ( Zm_GetEntityCost( ent ) > g_nResources ) return false;
     
-    if ( data[TRAP_MIN_RES] > 0 && g_nResources < data[TRAP_MIN_RES] ) return false;
-    if ( data[TRAP_MAX_RES] > 0 && g_nResources > data[TRAP_MAX_RES] ) return false;
+    if ( data.nMinRes > 0 && g_nResources < data.nMinRes ) return false;
+    if ( data.nMaxRes > 0 && g_nResources > data.nMaxRes ) return false;
     
     return true;
 }
@@ -1827,7 +1816,7 @@ stock void CheckTraps()
 {
     // Loop through all traps.
     // Type checks are done in ShouldUseTrap. (aoe, traces)
-    static int data[TRAP_SIZE];
+    static TrapStruct data;
     
     decl Float:pos[3];
     decl ent;
@@ -1840,27 +1829,27 @@ stock void CheckTraps()
         if ( !CanUseTrap( data ) ) continue;
         
         
-        ent = EntRefToEntIndex( data[TRAP_ENTREF] );
+        ent = EntRefToEntIndex( data.iEntRef );
         
         
-        CopyArray( data[TRAP_CHECKPOS], pos, 3 );
+        CopyArray( data.vecCheckPos, pos, 3 );
         
-        if ( ShouldUseTrap( i, ent, data, pos ) )
+        if ( ShouldUseTrap( i, data, pos ) )
         {
-            if ( data[TRAP_GROUPID] >= 0 )
+            if ( data.iGroupId >= 0 )
             {
                 // These traps are already checked.
-                int index = ChooseFromGroup( data[TRAP_GROUPID], i );
+                int index = ChooseFromGroup( data.iGroupId, i );
                 
                 if ( index != -1 )
                 {
                     g_hTraps.GetArray( index, data );
                     
-                    ent = EntRefToEntIndex( data[TRAP_ENTREF] );
+                    ent = EntRefToEntIndex( data.iEntRef );
                     
-                    CopyArray( data[TRAP_CHECKPOS], pos, 3 );
+                    CopyArray( data.vecCheckPos, pos, 3 );
                     
-                    if ( ShouldUseTrap( index, ent, data, pos ) )
+                    if ( ShouldUseTrap( index, data, pos ) )
                     {
                         UseTrap( index, data, ent );
                         break;
@@ -1879,7 +1868,7 @@ stock void CheckTraps()
             }
         }
         
-        if ( data[TRAP_FLAGS] & TRAPFLAG_CANUSETRIGGER && Zm_GetEntityTrapCost( ent ) <= g_nResources )
+        if ( data.flags & TRAPFLAG_CANUSETRIGGER && Zm_GetEntityTrapCost( ent ) <= g_nResources )
         {
 #if defined DEBUG_TRAPS
             PrintToServer( PREFIX..."Creating a trigger! (%i)", ent );
@@ -1893,33 +1882,41 @@ stock void CheckTraps()
             
             TR_GetEndPosition( end, null );
             
+#if defined ZMR
+            CreateTrapTrigger( g_iBot, ent, end );
+#else
             CreateTrapTrigger( g_iBot, ent, Zm_GetEntityCost( ent ), Zm_GetEntityTrapCost( ent ), end );
-            
+#endif
+
             
             // Set it as killed.
             if ( Zm_GetEntityRemoveOnTrigger( ent ) )
-                g_hTraps.Set( i, INVALID_ENT_REFERENCE, TRAP_ENTREF );
+                g_hTraps.Set( i, INVALID_ENT_REFERENCE, TrapStruct::iEntRef );
             
-            g_hTraps.Set( i, data[TRAP_FLAGS] | TRAPFLAG_ISWAITINGTRIGGER, TRAP_FLAGS );
+            g_hTraps.Set( i, data.flags | TRAPFLAG_ISWAITINGTRIGGER, TrapStruct::flags );
             
             break;
         }
     }
 }
 
-stock void UseTrap( int index, const any data[TRAP_SIZE], int ent )
+stock void UseTrap( int index, const TrapStruct data, int ent )
 {
 #if defined DEBUG_TRAPS
     PrintToServer( PREFIX..."Activating trap! (%i)", ent );
 #endif
     
+#if defined ZMR
+    ActivateTrap( g_iBot, ent );
+#else
     ActivateTrap( g_iBot, ent, Zm_GetEntityCost( ent ) );
+#endif
 
     // Some wait time between using the same trap.
     
-    float delay = view_as<float>( data[TRAP_DELAY] );
-    float mindelay = view_as<float>( data[TRAP_DELAY_MIN] );
-    float maxdelay = view_as<float>( data[TRAP_DELAY_MAX] );
+    float delay = data.flDelay;
+    float mindelay = data.flDelayMin;
+    float maxdelay = data.flDelayMax;
     
     switch ( g_iDifficulty )
     {
@@ -1929,7 +1926,7 @@ stock void UseTrap( int index, const any data[TRAP_SIZE], int ent )
     }
     
     
-    delay = MultPerHuman( delay, view_as<float>( data[TRAP_DELAY_MULTPERHUMAN] ) );
+    delay = MultPerHuman( delay, data.flDelayMultiplierPerHuman );
     
     
 #define MIN_DELAY       0.001
@@ -1942,7 +1939,7 @@ stock void UseTrap( int index, const any data[TRAP_SIZE], int ent )
     
     
     
-    g_hTraps.Set( index, g_flCurTime + delay, TRAP_NEXTUSE );
+    g_hTraps.Set( index, g_flCurTime + delay, TrapStruct::flNextUse );
     
     
     
@@ -1967,15 +1964,15 @@ stock void UseTrap( int index, const any data[TRAP_SIZE], int ent )
     g_flNextTrap = g_flCurTime + nextdelay;
 }
 
-stock bool CountChances( const any data[TRAP_SIZE] )
+stock bool CountChances( const TrapStruct data )
 {
-    float chance = view_as<float>( data[TRAP_CHANCE] );
+    float chance = data.flChance;
     
     if ( chance >= 1.0 ) return true;
     if ( chance <= 0.0 ) return false;
     
     
-    chance = MultPerHuman( chance, view_as<float>( data[TRAP_CHANCE_MULTPERHUMAN] ) );
+    chance = MultPerHuman( chance, data.flChanceMultiplierPerHuman );
     
     
     int c = RoundFloat( chance * 100.0 );
@@ -1998,40 +1995,40 @@ stock float MultPerHuman( float value, float mult )
     return value;
 }
 
-stock bool ShouldUseTrap( int index, int ent, const any data[TRAP_SIZE], const float entpos[3] )
+stock bool ShouldUseTrap( int index, const TrapStruct data, const float entpos[3] )
 {
     if ( !CountChances( data ) )
     {
-        g_hTraps.Set( index, INVALID_ENT_REFERENCE, TRAP_ENTREF );
+        g_hTraps.Set( index, INVALID_ENT_REFERENCE, TrapStruct::iEntRef );
         return false;
     }
     
-    if ( data[TRAP_FLAGS] & TRAPFLAG_ALWAYS ) return true;
+    if ( data.flags & TRAPFLAG_ALWAYS ) return true;
     
-    if ( data[TRAP_FLAGS] & TRAPFLAG_TRACE_ACTIVATE )
+    if ( data.flags & TRAPFLAG_TRACE_ACTIVATE )
     {
         decl Float:temp[3];
-        CopyArray( data[TRAP_TRACE_DIR], temp, 3 );
+        CopyArray( data.vecTraceDir, temp, 3 );
         
         return DoSeePlayer(
             entpos,
             temp,
-            view_as<float>( data[TRAP_TRACE_LEN] ),
-            view_as<float>( data[TRAP_TRACE_W_H] ) );
+            data.flTraceLength,
+            data.flTraceWidthHeight );
     }
     
-    /*if ( data[TRAP_FLAGS] & TRAPFLAG_TRACE_SIDES )
+    /*if ( data.flags & TRAPFLAG_TRACE_SIDES )
     {
-        return DoSeePlayer_Sides( entpos, data[TRAP_TRACE_LEN] );
+        return DoSeePlayer_Sides( entpos, data.flTraceLength );
     }*/
     
     
-    if (view_as<float>( data[TRAP_AOESIZE_SQ] ) > 0.0
-    &&  DistanceToClosestPlayerSq( entpos ) <= view_as<float>( data[TRAP_AOESIZE_SQ] ) ) return true;
+    if (data.flAoeSizeSquared > 0.0
+    &&  DistanceToClosestPlayerSq( entpos ) <= data.flAoeSizeSquared ) return true;
     
     
-    if (view_as<float>( data[TRAP_VISSIZE_SQ] ) > 0.0
-    &&  CanSeeAnyPlayerInDistSq( entpos, view_as<float>( data[TRAP_VISSIZE_SQ] ) ) )
+    if (data.flVisSizeSquared > 0.0
+    &&  CanSeeAnyPlayerInDistSq( entpos, data.flVisSizeSquared ) )
     {
         return true;
     }
@@ -2051,7 +2048,7 @@ stock int ChooseFromGroup( int groupid, int original )
     
     for ( i = 0; i < len; i++ )
     {
-        if ( g_hTraps.Get( i, TRAP_GROUPID ) == groupid && i != original )
+        if ( g_hTraps.Get( i, TrapStruct::iGroupId ) == groupid && i != original )
         {
             ++num_elem;
         }
@@ -2064,11 +2061,11 @@ stock int ChooseFromGroup( int groupid, int original )
     int[] elem = new int[num_elem];
     elem[0] = original;
     
-    decl data[TRAP_SIZE];
+    TrapStruct data;
     
     for ( i = 0; i < len; i++ )
     {
-        if ( g_hTraps.Get( i, TRAP_GROUPID ) == groupid && i != original )
+        if ( g_hTraps.Get( i, TrapStruct::iGroupId ) == groupid && i != original )
         {
             g_hTraps.GetArray( i, data );
             
@@ -2270,7 +2267,7 @@ stock void AddBot()
     char szCvarName[MAX_NAME_LENGTH];
 #if defined ZMR
     g_ConVar_BotName.GetString( szCvarName, sizeof( szCvarName ) );
-    if ( szCvarName[0] == '\0' ) StrCopy( szCvarName, sizeof( szCvarName ), DEF_AINAME );
+    if ( szCvarName[0] == '\0' ) strcopy( szCvarName, sizeof( szCvarName ), DEF_AINAME );
 #endif
     
     ServerCommand( "%s \"%s\"", command, szCvarName );
@@ -2286,16 +2283,14 @@ stock void SelectZombie( int client, int index, bool bSticky = false )
 #endif
 }
 
+#if !defined ZMR
 stock void SelectZombiesInSphere( int client, const float vecPos[3] )
 {
-#if defined ZMR
-
-#else
     // This is the only thing that lets us select zombies. The bad thing is, it selects zombies in a 256-unit radius.
     // NOTE: Will use sticky. Have to unselect everything first.
     FakeClientCommand( client, "conq_npc_select_sphere %.0f %.0f %.0f", vecPos[0], vecPos[1], vecPos[2] );
-#endif
 }
+#endif
 
 stock void UnselectAllZombies( int client )
 {
@@ -2330,53 +2325,65 @@ stock void DeleteZombies( int client )
 #endif
 }
 
+#if !defined ZMR
 stock int GetZombieState( int ent )
 {
-#if defined ZMR
-    return 0;
-#else
     return GetEntProp( ent, Prop_Data, "m_NPCState" );
-#endif
 }
+#endif
 
+#if !defined ZMR
 stock bool IsZombieMoving( int ent )
 {
-#if defined ZMR
-    return false;
-#else
     return view_as<bool>( GetEntProp( ent, Prop_Data, "m_bIsMoving" ) );
-#endif
 }
+#endif
 
+#if defined ZMR
+stock void CreateTrapTrigger( int client, int ent, float vecPos[3] )
+{
+#if defined DEBUG_TRAPS
+    PrintToServer( "Created trap! (%i)", ent );
+#endif
+    
+    FakeClientCommand( client, "zm_cmd_createtrigger %i %.1f %.1f %.1f", ent, vecPos[0], vecPos[1], vecPos[2] );
+}
+#else
 stock void CreateTrapTrigger( int client, int ent, int cost, int trapcost, float vecPos[3] )
 {
 #if defined DEBUG_TRAPS
     PrintToServer( "Created trap! (%i)", ent );
 #endif
     
-#if defined ZMR
-    FakeClientCommand( client, "zm_cmd_createtrigger %i %.1f %.1f %.1f", ent, vecPos[0], vecPos[1], vecPos[2] );
-#else
     SetSelectedTrap( client, ent, cost, trapcost );
     
     FakeClientCommand( client, "create_trap %.1f %.1f %.1f", vecPos[0], vecPos[1], vecPos[2] );
-#endif
 }
+#endif
 
+#if defined ZMR
+stock void ActivateTrap( int client, int ent )
+{
+#if defined DEBUG_TRAPS
+    PrintToServer( "Activate trap! (%i)", ent );
+#endif
+    
+    FakeClientCommand( client, "zm_cmd_trigger %i", ent );
+}
+#else
 stock void ActivateTrap( int client, int ent, int cost )
 {
 #if defined DEBUG_TRAPS
     PrintToServer( "Activate trap! (%i)", ent );
 #endif
     
-#if defined ZMR
-    FakeClientCommand( client, "zm_cmd_trigger %i", ent );
-#else
     SetSelectedTrap( client, ent, cost );
     
     FakeClientCommand( client, "manipulate" );
-#endif
 }
+#endif
+
+
 
 stock void SetSelectedZombieSpawn( int client, int ent, int flags )
 {

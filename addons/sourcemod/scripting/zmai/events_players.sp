@@ -1,4 +1,4 @@
-public Action E_PlayerSpawn( Event event, const char[] szEvent, bool bDontBroadcast )
+public void E_PlayerSpawn( Event event, const char[] szEvent, bool bDontBroadcast )
 {
     int client = GetClientOfUserId( event.GetInt( "userid" ) );
     if ( !client ) return;

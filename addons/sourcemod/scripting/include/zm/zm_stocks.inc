@@ -148,14 +148,18 @@ stock void Zm_SetClientResources( int client, int value )
 #endif
 }
 
+#if defined ZMR
+// Popcount is shared between players.
+stock int Zm_GetPopCount()
+{
+    return GameRules_GetProp( "m_nZombiePop" ); 
+}
+#else
 stock int Zm_GetClientPopCount( int client )
 {
-#if defined ZMR
-    return GameRules_GetProp( "m_nZombiePop" ); // Popcount is shared between players.
-#else
     return GetEntProp( client, Prop_Send, "m_iZombiePopCount" );
-#endif
 }
+#endif
 
 stock void Zm_SetClientPopCount( int client, int value )
 {

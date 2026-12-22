@@ -42,7 +42,7 @@ stock bool ReadTypes( const char[] szFile, bool doerror = false )
     decl String:szError[256];
     
     float f;
-    decl data[TRAPTYPE_SIZE];
+    TrapTypeStruct data;
     decl String:desc[512];
     decl Float:tracedir[3];
     decl Float:offset[3];
@@ -62,13 +62,13 @@ stock bool ReadTypes( const char[] szFile, bool doerror = false )
         if ( desc[0] == 0 ) continue;
         
         
-        data[TRAPTYPE_FIND_TARGETNAME] = 0;
-        data[TRAPTYPE_FIND_REGEXHANDLE] = 0;
+        data.szTargetName[0] = '\0';
+        data.hRegex = null;
         
         
         if ( desc[0] == '*' ) // We want the name of the entity instead of a regex.
         {
-            strcopy( view_as<char>( data[TRAPTYPE_FIND_TARGETNAME] ), MAX_TARGETNAME, desc[1] );
+            strcopy( data.szTargetName, MAX_TARGETNAME, desc[1] );
         }
         else
         {
@@ -85,7 +85,7 @@ stock bool ReadTypes( const char[] szFile, bool doerror = false )
             }
             
             
-            data[TRAPTYPE_FIND_REGEXHANDLE] = view_as<int>( reg );
+            data.hRegex = reg;
         }
         
         
@@ -94,18 +94,18 @@ stock bool ReadTypes( const char[] szFile, bool doerror = false )
         
         type_check = kv.GetFloat( "trace_type_check", 0.0 );
         
-        data[TRAPTYPE_FLAGS] = kv.GetNum( "always", 0 ) ? TRAPFLAG_ALWAYS : 0;
-        data[TRAPTYPE_FLAGS] |= ( type_check > 0.0 ) ? TRAPFLAG_TRACE_ACTIVATE : 0;
+        data.flags = kv.GetNum( "always", 0 ) ? TRAPFLAG_ALWAYS : 0;
+        data.flags |= ( type_check > 0.0 ) ? TRAPFLAG_TRACE_ACTIVATE : 0;
         
         
         f = kv.GetFloat( "aoe", DEF_AOESIZE );
-        data[TRAPTYPE_AOESIZE_SQ] = view_as<int>( f * f );
+        data.flAoeSizeSquared = f * f;
         
         
         f = kv.GetFloat( "visibility", DEF_VISSIZE );
-        data[TRAPTYPE_VISSIZE_SQ] = view_as<int>( f * f );
+        data.flVisSizeSquared = f * f;
         
-        data[TRAPTYPE_WAIT_FROMSTART] = view_as<int>( kv.GetFloat( "wait_fromstart", DEF_WAIT ) );
+        data.flWaitFromStart = kv.GetFloat( "wait_fromstart", DEF_WAIT );
         
         delay = kv.GetFloat( "delay", DEF_DELAY );
         delay_min = kv.GetFloat( "delay_min", DEF_DELAY_MIN );
@@ -119,42 +119,42 @@ stock bool ReadTypes( const char[] szFile, bool doerror = false )
         if ( delay_max > 0.0 && delay_max < delay ) delay = delay_max;
         
         
-        data[TRAPTYPE_DELAY] = view_as<int>( delay );
-        data[TRAPTYPE_DELAY_MIN] = view_as<int>( delay_min );
-        data[TRAPTYPE_DELAY_MAX] = view_as<int>( delay_max );
-        data[TRAPTYPE_DELAY_MULTPERHUMAN] = view_as<int>( kv.GetFloat( "delay_multperhuman", DEF_DELAY_MULTPERHUMAN ) );
+        data.flDelay = delay;
+        data.flDelayMin = delay_min;
+        data.flDelayMax = delay_max;
+        data.flDelayMultiplierPerHuman = kv.GetFloat( "delay_multperhuman", DEF_DELAY_MULTPERHUMAN );
         
         
         
-        data[TRAPTYPE_GROUPID] = kv.GetNum( "groupid", DEF_GROUPID );
+        data.iGroupId = kv.GetNum( "groupid", DEF_GROUPID );
         
-        data[TRAPTYPE_TRACE_LEN] = view_as<int>( type_check );
-        data[TRAPTYPE_TRACE_W_H] = view_as<int>( kv.GetFloat( "trace_width_height", 0.0 ) );
-        data[TRAPTYPE_TRACE_CHECKPOSOFFSET] = view_as<int>( kv.GetFloat( "trace_checkposoffset", 0.0 ) );
+        data.flTraceLength = type_check;
+        data.flTraceWidthHeight = kv.GetFloat( "trace_width_height", 0.0 );
+        data.flTraceCheckPosOffset = kv.GetFloat( "trace_checkposoffset", 0.0 );
         
         
         
         kv.GetVector( "trace_dir", tracedir, DEF_VECTOR );
-        CopyArray( tracedir, data[TRAPTYPE_TRACE_DIR], 3 );
+        CopyArray( tracedir, data.vecTraceDir, 3 );
         
         
         kv.GetVector( "checkposoffset", offset, DEF_VECTOR );
-        CopyArray( offset, data[TRAPTYPE_CHECKPOSOFFSET], 3 );
+        CopyArray( offset, data.vecCheckPosOffset, 3 );
         
         
         
-        data[TRAPTYPE_CHANCE] = view_as<int>( kv.GetFloat( "chance", DEF_CHANCE ) );
-        data[TRAPTYPE_CHANCE_MULTPERHUMAN] = view_as<int>( kv.GetFloat( "chance_multperhuman", DEF_CHANCE_MULTPERHUMAN ) );
+        data.flChance = kv.GetFloat( "chance", DEF_CHANCE );
+        data.flChanceMultiplierPerHuman = kv.GetFloat( "chance_multperhuman", DEF_CHANCE_MULTPERHUMAN );
         
         
-        data[TRAPTYPE_MIN_RES] = kv.GetNum( "minres", DEF_MIN_RES );
-        data[TRAPTYPE_MAX_RES] = kv.GetNum( "maxres", DEF_MAX_RES );
+        data.nMinRes = kv.GetNum( "minres", DEF_MIN_RES );
+        data.nMaxRes = kv.GetNum( "maxres", DEF_MAX_RES );
         
         
         if ( !TypeHasActivationMethod( data ) )
         {
-            data[TRAPTYPE_AOESIZE_SQ] = view_as<int>( DEF_NONE_AOESIZE );
-            data[TRAPTYPE_VISSIZE_SQ] = view_as<int>( DEF_NONE_VISSIZE );
+            data.flAoeSizeSquared = DEF_NONE_AOESIZE;
+            data.flVisSizeSquared = DEF_NONE_VISSIZE;
         }
         
         
