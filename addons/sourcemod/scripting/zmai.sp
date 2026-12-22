@@ -661,7 +661,7 @@ public void OnClientPutInServer( int client )
                 char szCvarName[MAX_NAME_LENGTH];
                 char szBotName[MAX_NAME_LENGTH];
                 g_ConVar_BotName.GetString( szCvarName, sizeof( szCvarName ) );
-                if ( szCvarName[0] == '\0' ) FormatEx( szCvarName, sizeof( szCvarName) , "%s", DEF_AINAME );
+                if ( szCvarName[0] == '\0' ) StrCopy( szCvarName, sizeof( szCvarName ) , DEF_AINAME );
                 GetClientName( client, szBotName, sizeof( szBotName ) );
                 
                 if ( StrEqual( szCvarName, szBotName ) )
