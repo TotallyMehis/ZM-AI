@@ -664,7 +664,7 @@ public void OnClientPutInServer( int client )
                 if ( szCvarName[0] == '\0' ) StrCopy( szCvarName, sizeof( szCvarName ) , DEF_AINAME );
                 GetClientName( client, szBotName, sizeof( szBotName ) );
                 
-                if ( strcmp( szCvarName, szBotName ) == 0 )
+                if ( StrEqual( szCvarName, szBotName ) )
                 {
                     found = true;
                 }
