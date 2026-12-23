@@ -661,7 +661,7 @@ public void OnClientPutInServer( int client )
                 char szCvarName[MAX_NAME_LENGTH];
                 char szBotName[MAX_NAME_LENGTH];
                 g_ConVar_BotName.GetString( szCvarName, sizeof( szCvarName ) );
-                if ( szCvarName[0] == '\0' ) StrCopy( szCvarName, sizeof( szCvarName ) , DEF_AINAME );
+                if ( szCvarName[0] == '\0' ) strcopy( szCvarName, sizeof( szCvarName ) , DEF_AINAME );
                 GetClientName( client, szBotName, sizeof( szBotName ) );
                 
                 if ( StrEqual( szCvarName, szBotName ) )
@@ -2270,7 +2270,7 @@ stock void AddBot()
     char szCvarName[MAX_NAME_LENGTH];
 #if defined ZMR
     g_ConVar_BotName.GetString( szCvarName, sizeof( szCvarName ) );
-    if ( szCvarName[0] == '\0' ) StrCopy( szCvarName, sizeof( szCvarName ), DEF_AINAME );
+    if ( szCvarName[0] == '\0' ) strcopy( szCvarName, sizeof( szCvarName ), DEF_AINAME );
 #endif
     
     ServerCommand( "%s \"%s\"", command, szCvarName );
@@ -2664,7 +2664,7 @@ stock bool CheckMaxPlayers()
     return true;
 }
 
-stock void DisableAndRemoveAI()
+stock void DisableAndRemoveAI( bool immediate=false )
 {
     if ( !g_bEnabled ) return;
     
@@ -2672,18 +2672,13 @@ stock void DisableAndRemoveAI()
     
     if ( IsValidAI() && IsFakeClient( g_iBot ) )
     {
-    #if defined ZMR
-        SetClientInfo( g_iBot, "zm_cl_participation", "2" );
-    #else
-        SetEntProp( g_iBot, Prop_Send, "m_zmParticipation", 2 );
-    #endif
-    
-        KickClient( g_iBot );
+        if (immediate) KickClientEx( g_iBot );
+        else KickClient( g_iBot );
     }
     else
     {
         g_iBot = 0;
     }
     
-    PrintToChatAll( PREFIX..."ZM AI disabled due to player count" );
+    PrintToChatAll( PREFIX..."ZM AI disabled due to player count." );
 }
