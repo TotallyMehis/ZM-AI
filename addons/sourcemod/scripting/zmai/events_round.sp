@@ -1,12 +1,18 @@
+#if defined ZMR
 public void E_RoundRestartPre( Event event, const char[] szEvent, bool bDontBroadcast )
 {
-    if ( CheckMaxPlayers() ) DisableAndRemoveAI();
+    if ( CheckMaxPlayers() ) DisableAndRemoveAI( true );
 }
+#endif
 
 public void E_RoundRestart( Event event, const char[] szEvent, bool bDontBroadcast )
 {
     g_bRoundEnded = false;
     //g_flRoundStartTime = GetEngineTime();
+    
+#if !defined ZMR
+    if ( CheckMaxPlayers() ) DisableAndRemoveAI();
+#endif
     
     RequestFrame( E_RoundRestart_Post );
 }
